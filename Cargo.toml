@@ -3,7 +3,7 @@ name = "sysrec"
 version = "1.2.0"
 edition = "2021"
 description = "Tiny native Windows app that records system audio with one hotkey"
-license = "MIT"
+license = "Apache-2.0"
 
 [[bin]]
 name = "SystemAudioRecorder"

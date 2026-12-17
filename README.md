@@ -12,7 +12,7 @@ One hotkey to start, the same hotkey to stop. Tiny, native and free.
 ![Release](https://img.shields.io/github/v/release/oncexhub/system-audio-recorder?style=flat-square&color=5B5BF0&label=version)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-3B82F6?style=flat-square)
 ![Size](https://img.shields.io/badge/size-~0.5%20MB-8B5CF6?style=flat-square)
-![License](https://img.shields.io/github/license/oncexhub/system-audio-recorder?style=flat-square&color=4ADE80)
+![License](https://img.shields.io/github/license/ONCExDEV/system-audio-recorder?style=flat-square&color=4ADE80)
 
 <br>
 
@@ -128,4 +128,6 @@ The output is `target\release\SystemAudioRecorder.exe`. Pushing a tag such as `v
 
 ## License
 
-[MIT](LICENSE)
+Copyright 2026 ONCExDEV
+
+Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
