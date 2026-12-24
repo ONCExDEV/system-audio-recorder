@@ -2,31 +2,27 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, cross-platform]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo build --release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SystemAudioRecorder
-          path: target/release/SystemAudioRecorder.exe
-      - name: Package zip
-        if: startsWith(github.ref, 'refs/tags/v')
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Package
         shell: pwsh
         run: |
-          New-Item -ItemType Directory dist | Out-Null
-          Copy-Item target/release/SystemAudioRecorder.exe dist/
+          New-Item -ItemType Directory dist, out | Out-Null
+          Copy-Item target/release/SystemAudioRecorder.exe, LICENSE, NOTICE dist/
           @(
             'System Audio Recorder (SAR)'
             ''
@@ -37,12 +33,86 @@ jobs:
             ''
             'More info: https://github.com/${{ github.repository }}'
           ) | Set-Content dist/README.txt -Encoding utf8
-          Compress-Archive -Path dist/* -DestinationPath SAR-windows.zip
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+          Compress-Archive -Path dist/* -DestinationPath out/SAR-windows.zip
+          Copy-Item target/release/SystemAudioRecorder.exe out/
+      - uses: actions/upload-artifact@v4
         with:
-          files: |
-            target/release/SystemAudioRecorder.exe
-            SAR-windows.zip
+          name: SAR-windows
+          path: out/
+
+  linux:
+    # An older system, so the program also runs on older distributions.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Install a sound server and a virtual screen
+        run: sudo apt-get update -q && sudo apt-get install -yq pulseaudio pulseaudio-utils ffmpeg xvfb openbox xdotool imagemagick dbus-x11 fonts-dejavu-core fontconfig
+      - name: Record, click and trim in the real app
+        run: sh .github/tests/linux.sh target/release/SystemAudioRecorder test-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-linux
+          path: test-output/
+      - name: Package
+        run: |
+          mkdir -p SystemAudioRecorder out
+          cp target/release/SystemAudioRecorder LICENSE NOTICE SystemAudioRecorder/
+          tar -czf out/SAR-linux.tar.gz SystemAudioRecorder
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SAR-linux
+          path: out/
+
+  macos:
+    runs-on: macos-15
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - run: cargo test --locked
+      - run: cargo build --release --locked --target aarch64-apple-darwin
+      - run: cargo build --release --locked --target x86_64-apple-darwin
+      - name: Package for Apple silicon and Intel
+        run: |
+          mkdir -p out
+          lipo -create -output SystemAudioRecorder target/*-apple-darwin/release/SystemAudioRecorder
+          sh res/macos/bundle.sh SystemAudioRecorder .
+          cp LICENSE NOTICE "System Audio Recorder.app/Contents/Resources/"
+          codesign --force --sign - "System Audio Recorder.app"
+          codesign --verify --strict "System Audio Recorder.app"
+          ditto -c -k --keepParent "System Audio Recorder.app" out/SAR-macos.zip
+      - name: Start and stop the real app
+        run: sh .github/tests/macos.sh "System Audio Recorder.app" test-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-macos
+          path: test-output/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SAR-macos
+          path: out/
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: SAR-*
+          merge-multiple: true
+          path: out
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
           generate_release_notes: true
