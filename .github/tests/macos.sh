@@ -34,6 +34,41 @@ kill -TERM $app
 wait $app || fail "quitting gave an error"
 echo "ok: starts, opens a file and quits"
 
-echo "--- Recording (allowed to fail here)"
-( "$bin" --record 2 "$out/try.wav" & p=$!; ( sleep 25; kill $p 2> /dev/null ) & wait $p ) || true
-[ -e "$out/try.wav" ] && afinfo "$out/try.wav" | grep -i duration || echo "no recording possible on this machine"
+echo "--- Recording"
+# Nobody can click "Allow" on this throwaway test machine, so give the same
+# permission in advance to whatever may already use its microphone.
+for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+    sudo sqlite3 "$db" "CREATE TEMP TABLE t AS SELECT * FROM access WHERE service = 'kTCCServiceMicrophone';
+        UPDATE t SET service = 'kTCCServiceAudioCapture', auth_value = 2;
+        INSERT OR REPLACE INTO access SELECT * FROM t;
+        SELECT 'allowed: ' || client FROM access WHERE service = 'kTCCServiceAudioCapture';" || echo "could not change $db"
+done
+system_profiler SPAudioDataType
+python3 - "$out/tone.wav" << 'PY'
+import math, struct, sys, wave
+w = wave.open(sys.argv[1], "wb")
+w.setnchannels(2), w.setsampwidth(2), w.setframerate(48000)
+w.writeframes(b"".join(struct.pack("<hh", *[int(6000 * math.sin(i * math.tau / 48))] * 2) for i in range(48000 * 60)))
+PY
+afplay "$out/tone.wav" &
+player=$!
+sleep 1
+for x in wav flac mp3 m4a; do
+    "$bin" --record 3 "$out/rec.$x" & p=$!
+    ( sleep 20; kill -KILL $p 2> /dev/null ) &
+    wait $p || { echo "$x: no recording possible on this machine"; continue; }
+    afconvert -f WAVE -d LEI16@48000 "$out/rec.$x" "$out/check.wav" || fail "$x does not decode"
+    python3 - "$out/check.wav" "$x" << 'PY'
+import math, struct, sys, wave
+w = wave.open(sys.argv[1])
+n, ch = w.getnframes(), w.getnchannels()
+a = struct.unpack("<%dh" % (n * ch), w.readframes(n))[::ch]
+def level(hz, a):
+    c, s = (sum(v * f(i * math.tau * hz / 48000) for i, v in enumerate(a)) for f in (math.cos, math.sin))
+    return 2 * math.hypot(c, s) / len(a)
+mid = a[n // 2:n // 2 + 4800]
+print("%s: %.2f s, tone %.0f, other pitch %.0f, peak %d" % (sys.argv[2], n / 48000, level(1000, mid), level(3000, mid), max(map(abs, a))))
+PY
+done
+kill $player
+rm -f "$out/tone.wav" "$out/check.wav"
