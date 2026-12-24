@@ -59,7 +59,7 @@ fn with<R: Default>(f: impl FnOnce(&mut State) -> R) -> R {
                 t.invalidate();
             }
             s.timer = want.map(|ms| unsafe {
-                let b = RcBlock::new(|_| with(|s| s.app.tick()));
+                let b = RcBlock::new(|_| tick());
                 let t = NSTimer::timerWithTimeInterval_repeats_block(ms as f64 / 1000.0, true, &b);
                 // Lets the system combine wake-ups, which saves battery.
                 t.setTolerance(ms as f64 / 10_000.0);
@@ -83,6 +83,11 @@ fn with<R: Default>(f: impl FnOnce(&mut State) -> R) -> R {
         carry_out(mtm, e);
     }
     r
+}
+
+/// Apart from `with`, which would otherwise contain a version of itself.
+fn tick() {
+    with(|s| s.app.tick());
 }
 
 fn set_cursor(c: usize) {
