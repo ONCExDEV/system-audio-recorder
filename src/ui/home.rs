@@ -96,7 +96,7 @@ fn recorder(ui: &mut Ui, app: &App, extra: f32) {
 fn mb_per_hour(f: Format, kbps: u32) -> String {
     match f {
         Format::Wav => "Lossless  \u{00B7}  ~690 MB/hour".into(),
-        Format::Flac => "Lossless  \u{00B7}  ~250\u{2013}450 MB/hour".into(),
+        Format::Flac => "~250\u{2013}450 MB per hour".into(),
         _ => {
             let mb = (kbps as f32 * 0.45).round();
             if kbps == 192 { format!("Recommended  \u{00B7}  ~{mb} MB/hour") } else { format!("~{mb} MB per hour") }
