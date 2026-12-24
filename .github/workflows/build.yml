@@ -49,7 +49,7 @@ jobs:
       - run: cargo test --locked
       - run: cargo build --release --locked
       - name: Install a sound server and a virtual screen
-        run: sudo apt-get update -q && sudo apt-get install -yq pulseaudio pulseaudio-utils ffmpeg xvfb openbox xdotool imagemagick dbus-x11 fonts-dejavu-core fontconfig
+        run: sudo apt-get update -q && sudo apt-get install -yq pulseaudio pulseaudio-utils ffmpeg xvfb openbox xdotool imagemagick x11-utils strace dbus-x11 fonts-dejavu-core fontconfig
       - name: Record, click and trim in the real app
         run: sh .github/tests/linux.sh target/release/SystemAudioRecorder test-output
       - uses: actions/upload-artifact@v4
