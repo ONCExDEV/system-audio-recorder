@@ -1,6 +1,6 @@
 #!/bin/sh
-# Starts the real Mac app, looks at its window and stops it again.
-# Recording itself needs a person who clicks "Allow", so it is only tried.
+# Starts the real Mac app, looks at its window, stops it again and records
+# a tone in every format.
 # Usage: macos.sh <app> <folder for screenshots>
 set -eu
 bin="$1/Contents/MacOS/SystemAudioRecorder"
@@ -56,9 +56,9 @@ sleep 1
 for x in wav flac mp3 m4a; do
     "$bin" --record 3 "$out/rec.$x" & p=$!
     ( sleep 20; kill -KILL $p 2> /dev/null ) &
-    wait $p || { echo "$x: no recording possible on this machine"; continue; }
+    wait $p || fail "$x: recording gave an error"
     afconvert -f WAVE -d LEI16@48000 "$out/rec.$x" "$out/check.wav" || fail "$x does not decode"
-    python3 - "$out/check.wav" "$x" << 'PY'
+    python3 - "$out/check.wav" "$x" << 'PY' || fail "$x is not what was played"
 import math, struct, sys, wave
 w = wave.open(sys.argv[1])
 n, ch = w.getnframes(), w.getnchannels()
@@ -68,7 +68,9 @@ def level(hz, a):
     return 2 * math.hypot(c, s) / len(a)
 mid = a[n // 2:n // 2 + 4800]
 print("%s: %.2f s, tone %.0f, other pitch %.0f, peak %d" % (sys.argv[2], n / 48000, level(1000, mid), level(3000, mid), max(map(abs, a))))
+sys.exit(not (2.9 < n / 48000 < 3.4 and level(1000, mid) > 5000 and level(3000, mid) < 60))
 PY
 done
 kill $player
+echo "ALL OK"
 rm -f "$out/tone.wav" "$out/check.wav"
