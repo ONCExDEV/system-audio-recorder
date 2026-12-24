@@ -70,7 +70,8 @@ impl Recorder {
             }
             Err(_) => {
                 shared.stop.store(true, Relaxed);
-                Err("The audio device did not respond.".into())
+                // macOS asks for permission the first time and waits.
+                Err(if cfg!(target_os = "macos") { "Click Allow when macOS asks about recording, then start again." } else { "The audio device did not respond." }.into())
             }
         }
     }
