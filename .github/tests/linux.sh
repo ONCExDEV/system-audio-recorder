@@ -11,7 +11,21 @@ rec="$work/recordings"
 mkdir -p "$HOME" "$XDG_CONFIG_HOME/system-audio-recorder" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR" "$rec"
 chmod 700 "$XDG_RUNTIME_DIR"
 
-fail() { echo "FAILED: $*"; exit 1; }
+fail() {
+    echo "FAILED: $*"
+    if [ -n "${app:-}" ]; then
+        if kill -0 "$app" 2> /dev/null; then echo "the app is still running"; else
+            code=0; wait "$app" || code=$?
+            echo "the app ended with code $code"
+        fi
+        cat "$out/app.log"
+        xwininfo -root -tree | head -n 40
+        import -window root "$out/failure.png" || true
+        timeout 8 strace -f -s 80 -o "$out/strace.txt" "$bin" || echo "traced run ended with $?"
+        tail -n 40 "$out/strace.txt"
+    fi
+    exit 1
+}
 ok() { echo "ok: $*"; }
 seconds() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"; }
 # within <value> <low> <high>
