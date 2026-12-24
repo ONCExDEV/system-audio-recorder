@@ -7,9 +7,7 @@ use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
-fn io<E: std::fmt::Display>(e: E) -> String {
-    format!("Could not save: {e}")
-}
+use super::write_err as io;
 
 /// Writes AAC frames into an .m4a file. Frames go straight to disk; only
 /// their sizes are kept in memory (4 bytes per ~21 ms).
@@ -234,7 +232,7 @@ pub fn adts_to_m4a(src: &Path, dst: &Path) -> Result<(), String> {
         }
         if h[0] != 0xFF || h[1] & 0xF6 != 0xF0 {
             // Lost sync (e.g. a cut-off last frame): skip a byte and retry.
-            f.seek(SeekFrom::Current(-6)).map_err(io)?;
+            f.seek_relative(-6).map_err(io)?;
             continue;
         }
         let protection_absent = h[1] & 1 == 1;
@@ -244,7 +242,7 @@ pub fn adts_to_m4a(src: &Path, dst: &Path) -> Result<(), String> {
         let len = (((h[3] & 3) as usize) << 11) | ((h[4] as usize) << 3) | ((h[5] >> 5) as usize);
         let header_len = if protection_absent { 7 } else { 9 };
         if len < header_len || sr_index as usize >= ADTS_RATES.len() {
-            f.seek(SeekFrom::Current(-6)).map_err(io)?;
+            f.seek_relative(-6).map_err(io)?;
             continue;
         }
         if !protection_absent {
@@ -368,6 +366,12 @@ fn esds_asc(esds: &[u8]) -> Option<Vec<u8>> {
     Some(dcd[s..e].to_vec())
 }
 
+/// Length in seconds.
+pub fn seconds(src: &Path) -> Option<f64> {
+    let info = read_m4a(src).ok()?;
+    Some(info.frames.last()?.time + FRAME_SAMPLES as f64 / info.sample_rate as f64)
+}
+
 /// Reads the audio track layout of an .m4a file.
 pub fn read_m4a(src: &Path) -> Result<M4aInfo, String> {
     let bad = || "This M4A file has an unsupported layout.".to_string();
@@ -392,7 +396,7 @@ pub fn read_m4a(src: &Path) -> Result<M4aInfo, String> {
         } else if size == 0 {
             size = len - pos;
         }
-        if size < header {
+        if size < header || size > len - pos {
             return Err(bad());
         }
         if &h[4..8] == b"moov" {
@@ -414,7 +418,7 @@ pub fn read_m4a(src: &Path) -> Result<M4aInfo, String> {
         .body;
     let mdia = child(trak, b"mdia").ok_or_else(bad)?;
     let mdhd = child(mdia, b"mdhd").ok_or_else(bad)?;
-    let timescale = if mdhd[0] == 1 { be32(mdhd, 20) } else { be32(mdhd, 12) }.ok_or_else(bad)?.max(1);
+    let timescale = if mdhd.first() == Some(&1) { be32(mdhd, 20) } else { be32(mdhd, 12) }.ok_or_else(bad)?.max(1);
     let stbl = child(mdia, b"minf").and_then(|m| child(m, b"stbl")).ok_or_else(bad)?;
 
     let stsd = child(stbl, b"stsd").ok_or_else(bad)?;
@@ -425,9 +429,12 @@ pub fn read_m4a(src: &Path) -> Result<M4aInfo, String> {
     let channels = u16::from_be_bytes(entry.body.get(16..18).ok_or_else(bad)?.try_into().unwrap());
     let esds = child(entry.body.get(28..).ok_or_else(bad)?, b"esds").ok_or_else(bad)?;
     let asc = esds_asc(esds).ok_or_else(bad)?;
+    if asc.len() < 2 {
+        return Err(bad());
+    }
     let sample_rate = {
         // Prefer the rate from the AudioSpecificConfig; fall back to the timescale.
-        let idx = ((asc[0] & 7) << 1) | (asc.get(1).copied().unwrap_or(0) >> 7);
+        let idx = ((asc[0] & 7) << 1) | (asc[1] >> 7);
         ADTS_RATES.get(idx as usize).copied().unwrap_or(timescale)
     };
 
@@ -435,6 +442,9 @@ pub fn read_m4a(src: &Path) -> Result<M4aInfo, String> {
     let stsz = child(stbl, b"stsz").ok_or_else(bad)?;
     let fixed = be32(stsz, 4).ok_or_else(bad)?;
     let count = be32(stsz, 8).ok_or_else(bad)? as usize;
+    if count as u64 > len {
+        return Err(bad());
+    }
     let sizes: Vec<u32> = if fixed != 0 {
         vec![fixed; count]
     } else {
@@ -466,7 +476,7 @@ pub fn read_m4a(src: &Path) -> Result<M4aInfo, String> {
     for i in 0..n {
         let c = be32(stts, 8 + i * 8).ok_or_else(bad)?;
         let d = be32(stts, 12 + i * 8).ok_or_else(bad)?;
-        durations.extend(std::iter::repeat_n(d, c as usize));
+        durations.extend(std::iter::repeat_n(d, (c as usize).min(count - durations.len())));
     }
 
     let mut frames = Vec::with_capacity(count);
@@ -493,7 +503,7 @@ pub fn read_m4a(src: &Path) -> Result<M4aInfo, String> {
 }
 
 /// Copies the frames between `start` and `end` (seconds) into a new .m4a.
-pub fn trim_m4a(src: &Path, dst: &Path, start: f64, end: f64) -> Result<(), String> {
+pub fn trim(src: &Path, dst: &Path, start: f64, end: f64) -> Result<(), String> {
     let info = read_m4a(src)?;
     let frame_secs = FRAME_SAMPLES as f64 / info.sample_rate as f64;
     let mut f = BufReader::with_capacity(1 << 20, File::open(src).map_err(io)?);
@@ -517,4 +527,57 @@ pub fn trim_m4a(src: &Path, dst: &Path, start: f64, end: f64) -> Result<(), Stri
         w.add_frame(&buf)?;
     }
     w.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::formats::test_util::TempDir;
+
+    /// 48 kHz stereo AAC-LC frames; each payload is its own number.
+    fn adts(frames: usize) -> Vec<u8> {
+        (0..frames)
+            .flat_map(|i| {
+                let len = 7 + 40;
+                let mut f = vec![0xFF, 0xF1, 0x4C, 0x80 | (len >> 11) as u8, (len >> 3) as u8, ((len & 7) << 5) as u8 | 0x1F, 0xFC];
+                f.extend([i as u8; 40]);
+                f
+            })
+            .collect()
+    }
+
+    #[test]
+    fn wraps_a_torn_stream_and_cuts_it() {
+        let d = TempDir::new();
+        let (aac, a, b) = (d.file("a.aac"), d.file("a.m4a"), d.file("b.m4a"));
+        let mut data = adts(200);
+        data.truncate(data.len() - 11); // the last frame is incomplete
+        std::fs::write(&aac, data).unwrap();
+        adts_to_m4a(&aac, &a).unwrap();
+        let info = read_m4a(&a).unwrap();
+        assert_eq!((info.frames.len(), info.sample_rate, info.channels), (199, 48_000, 2));
+        assert!((seconds(&a).unwrap() - 199.0 * 1024.0 / 48_000.0).abs() < 1e-9);
+        trim(&a, &b, 1.0, 2.0).unwrap();
+        let cut = read_m4a(&b).unwrap();
+        assert_eq!(cut.frames.len(), 47);
+        let bytes = std::fs::read(&b).unwrap();
+        assert_eq!(bytes[cut.frames[0].offset as usize], 47);
+    }
+
+    #[test]
+    fn damaged_files_give_errors_not_crashes() {
+        let d = TempDir::new();
+        let (aac, a) = (d.file("a.aac"), d.file("a.m4a"));
+        std::fs::write(&aac, adts(20)).unwrap();
+        adts_to_m4a(&aac, &a).unwrap();
+        let good = std::fs::read(&a).unwrap();
+        for i in 0..good.len() {
+            for bad in [0x00, 0xFF] {
+                let mut b = good.clone();
+                b[i] = bad;
+                std::fs::write(&a, &b).unwrap();
+                let _ = read_m4a(&a);
+            }
+        }
+    }
 }
