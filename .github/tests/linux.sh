@@ -22,7 +22,7 @@ fail() {
         xwininfo -root -tree | head -n 40
         import -window root "$out/failure.png" || true
         timeout 8 strace -f -s 80 -o "$out/strace.txt" "$bin" || echo "traced run ended with $?"
-        tail -n 40 "$out/strace.txt"
+        tail -n 5 "$out/strace.txt"
     fi
     exit 1
 }
@@ -42,18 +42,21 @@ for s in speakers headphones microphone; do pactl load-module module-null-sink s
 pactl set-default-sink speakers
 pactl set-default-source microphone.monitor
 for f in 1000 2000 3000; do ffmpeg -v error -f lavfi -i "sine=frequency=$f:sample_rate=48000:duration=120" -ac 2 "$work/$f.wav"; done
-paplay --device=speakers "$work/1000.wav" &
-paplay --device=headphones "$work/2000.wav" &
-paplay --device=microphone "$work/3000.wav" &
+paplay --latency-msec=40 --device=speakers "$work/1000.wav" &
+paplay --latency-msec=40 --device=headphones "$work/2000.wav" &
+paplay --latency-msec=40 --device=microphone "$work/3000.wav" &
 sleep 1
 
 for x in wav flac mp3; do
+    began=$(date +%s%N)
     "$bin" --record 3 "$out/tone.$x" > /dev/null
+    took=$((($(date +%s%N) - began) / 1000000))
+    [ $took -lt 3700 ] || fail "$x: 3 seconds of recording took $took ms"
     ffmpeg -v error -i "$out/tone.$x" -f null - || fail "$x does not decode"
     within "$(seconds "$out/tone.$x")" 2.9 3.3 || fail "$x lasts $(seconds "$out/tone.$x") s"
     within "$(loudness "$out/tone.$x" 1000)" -40 0 || fail "$x misses the sound: $(loudness "$out/tone.$x" 1000) dB"
     within "$(loudness "$out/tone.$x" 3000)" -200 -55 || fail "$x heard the microphone: $(loudness "$out/tone.$x" 3000) dB"
-    ok "$x: $(seconds "$out/tone.$x") s, speakers $(loudness "$out/tone.$x" 1000) dB, microphone $(loudness "$out/tone.$x" 3000) dB"
+    ok "$x: $(seconds "$out/tone.$x") s in $took ms, speakers $(loudness "$out/tone.$x" 1000) dB, microphone $(loudness "$out/tone.$x" 3000) dB"
 done
 
 "$bin" --record 6 "$out/switch.wav" > /dev/null &
