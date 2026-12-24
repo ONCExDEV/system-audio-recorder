@@ -36,14 +36,14 @@ loudness() {
 }
 newest() { ls -t "$rec"/* | head -n 1; }
 
-echo "--- Sound: speakers play 1000 Hz, the microphone hears 3000 Hz"
+echo "--- Sound: speakers play 1000 Hz, headphones 2000 Hz, the microphone hears 3000 Hz"
 pulseaudio -D --exit-idle-time=-1 --disallow-exit
 for s in speakers headphones microphone; do pactl load-module module-null-sink sink_name=$s > /dev/null; done
 pactl set-default-sink speakers
 pactl set-default-source microphone.monitor
-for f in 1000 3000; do ffmpeg -v error -f lavfi -i "sine=frequency=$f:sample_rate=48000:duration=120" -ac 2 "$work/$f.wav"; done
+for f in 1000 2000 3000; do ffmpeg -v error -f lavfi -i "sine=frequency=$f:sample_rate=48000:duration=120" -ac 2 "$work/$f.wav"; done
 paplay --device=speakers "$work/1000.wav" &
-paplay --device=headphones "$work/1000.wav" &
+paplay --device=headphones "$work/2000.wav" &
 paplay --device=microphone "$work/3000.wav" &
 sleep 1
 
@@ -62,7 +62,7 @@ sleep 2
 pactl set-default-sink headphones
 wait $job
 within "$(seconds "$out/switch.wav")" 5.8 6.4 || fail "switching: $(seconds "$out/switch.wav") s"
-within "$(loudness "$out/switch.wav" 1000 4)" -40 0 || fail "silent after switching to headphones"
+within "$(loudness "$out/switch.wav" 2000 4)" -40 0 || fail "did not follow to the headphones: $(loudness "$out/switch.wav" 2000 4) dB"
 ok "keeps recording when switching to headphones"
 
 echo "--- Window"
