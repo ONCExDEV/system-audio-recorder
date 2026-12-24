@@ -82,6 +82,10 @@ pub struct Win {
     pub app: App,
     /// A panel is showing the tray icon.
     pub tray_shown: bool,
+    /// The window is put away and only the tray icon leads back to it.
+    hidden: bool,
+    /// Launched in the background; the panel may still be starting too.
+    waiting: bool,
     conn: RustConnection,
     root: Window,
     id: Window,
@@ -185,17 +189,19 @@ impl Win {
         let tray = Tray::start(remote.clone(), &gfx);
         let tray_shown = tray.is_some();
 
-        let mut win = Win { app, tray_shown, conn, root, id, gc, depth, atoms, cursors, cursor: usize::MAX, gfx, layout, tray, remote, hotkey: None, grabbed: None, released: None, held: false, dragged_from: 0, quit: false };
+        let mut win = Win { app, tray_shown, hidden: true, waiting: false, conn, root, id, gc, depth, atoms, cursors, cursor: usize::MAX, gfx, layout, tray, remote, hotkey: None, grabbed: None, released: None, held: false, dragged_from: 0, quit: false };
         win.app.resized(w as f32 / scale, h as f32 / scale);
         win.update_tray();
         if !start.hidden || start.file.is_some() {
             win.show()?;
         } else {
             // Give the panel a moment to appear before deciding there is none.
+            win.waiting = true;
             let r = win.remote.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_secs(20));
                 r.run(|w| {
+                    w.waiting = false;
                     if !w.tray_shown {
                         w.tray_lost();
                     }
@@ -432,6 +438,7 @@ impl Win {
                 let max = self.maximized();
                 self.app.remember_window(max);
                 if self.tray_shown {
+                    self.hidden = true;
                     self.conn.unmap_window(self.id)?;
                 } else {
                     // Without a tray icon there would be no way back.
@@ -476,6 +483,7 @@ impl Win {
     }
 
     fn show(&mut self) -> Result<(), Error> {
+        self.hidden = false;
         self.conn.map_window(self.id)?;
         self.to_window_manager(self.atoms._NET_ACTIVE_WINDOW, [2, x11rb::CURRENT_TIME, 0, 0, 0])
     }
@@ -487,7 +495,8 @@ impl Win {
     /// The panel went away: keep a hidden window reachable.
     pub fn tray_lost(&mut self) {
         self.tray_shown = false;
-        if !self.app.visible {
+        if self.hidden && !self.waiting {
+            self.hidden = false;
             let _ = self.conn.map_window(self.id);
             let _ = self.minimize();
         }
