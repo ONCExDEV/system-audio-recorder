@@ -45,7 +45,10 @@ for f in 1000 2000 3000; do ffmpeg -v error -f lavfi -i "sine=frequency=$f:sampl
 paplay --latency-msec=40 --device=speakers "$work/1000.wav" &
 paplay --latency-msec=40 --device=headphones "$work/2000.wav" &
 paplay --latency-msec=40 --device=microphone "$work/3000.wav" &
-sleep 1
+# These virtual outputs prepare up to two seconds ahead until someone asks for
+# less, which delays the first recording. Real sound cards correct that.
+for s in speakers headphones; do parec --latency-msec=20 -d $s.monitor > /dev/null & done
+sleep 3
 
 for x in wav flac mp3; do
     began=$(date +%s%N)
