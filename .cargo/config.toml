@@ -1,3 +1,8 @@
-# One self-contained exe: no Visual C++ runtime to install.
+# One self-contained exe: no Visual C++ runtime to install. The C library
+# itself (ucrt) is part of Windows 10 and later, so it stays out of the exe.
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = [
+    "-C", "target-feature=+crt-static",
+    "-C", "link-arg=/NODEFAULTLIB:libucrt.lib",
+    "-C", "link-arg=/DEFAULTLIB:ucrt.lib",
+]
