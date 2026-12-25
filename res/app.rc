@@ -4,8 +4,8 @@
 
 // Shown by Explorer under Properties > Details. Keep in step with Cargo.toml.
 1 VERSIONINFO
-FILEVERSION 2,1,0,0
-PRODUCTVERSION 2,1,0,0
+FILEVERSION 2,1,1,0
+PRODUCTVERSION 2,1,1,0
 FILEOS 0x40004L
 FILETYPE 0x1L
 BEGIN
@@ -15,12 +15,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "ONCExDEV"
             VALUE "FileDescription", "System Audio Recorder"
-            VALUE "FileVersion", "2.1.0"
+            VALUE "FileVersion", "2.1.1"
             VALUE "InternalName", "SystemAudioRecorder"
             VALUE "LegalCopyright", "Copyright 2026 ONCExDEV. Apache-2.0."
             VALUE "OriginalFilename", "SystemAudioRecorder.exe"
             VALUE "ProductName", "System Audio Recorder"
-            VALUE "ProductVersion", "2.1.0"
+            VALUE "ProductVersion", "2.1.1"
         END
     END
     BLOCK "VarFileInfo"
