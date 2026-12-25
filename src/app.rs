@@ -28,6 +28,7 @@ pub enum Hit {
     Tray,
     Startup,
     OpenLibrary,
+    Quit,
     Footer,
     FooterTrim,
     // Library
@@ -48,6 +49,11 @@ pub enum Hit {
     PlayPause,
     SaveCopy,
     Replace,
+    // First start
+    WelcomeShortcut,
+    WelcomeTray,
+    WelcomeStartup,
+    GetStarted,
     // Questions
     PromptYes,
     PromptNo,
@@ -83,6 +89,8 @@ pub enum FooterKind {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
+    /// Only until the first choices are made.
+    Welcome,
     Home,
     Library,
     Editor,
@@ -90,7 +98,6 @@ pub enum Screen {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Prompt {
-    Shortcut,
     Replace,
 }
 
@@ -119,6 +126,13 @@ pub enum Effect {
     SetStartup(bool),
     /// Answer with `shortcut_created`.
     CreateShortcut,
+}
+
+/// The choices on the welcome screen.
+pub struct Welcome {
+    pub shortcut: bool,
+    pub tray: bool,
+    pub startup: bool,
 }
 
 enum Drag {
@@ -153,6 +167,7 @@ pub struct App {
     pub settings: Settings,
     pub screen: Screen,
     pub prompt: Option<Prompt>,
+    pub welcome: Welcome,
     pub recorder: Option<Recorder>,
     pub waves: VecDeque<f32>,
     pub library: Library,
@@ -185,12 +200,15 @@ pub struct App {
 
 impl App {
     /// `config` is the folder for settings.
-    pub fn new(config: &Path, startup: bool, shortcut_exists: bool) -> App {
+    pub fn new(config: &Path, startup: bool) -> App {
         let settings_file = config.join("settings.ini");
+        let settings = Settings::load(&settings_file);
+        let first = if settings.welcomed { Screen::Home } else { Screen::Welcome };
         let mut app = App {
-            settings: Settings::load(&settings_file),
-            screen: Screen::Home,
+            screen: first,
             prompt: None,
+            welcome: Welcome { shortcut: platform::SHORTCUT.is_some(), tray: settings.close_to_tray, startup },
+            settings,
             recorder: None,
             waves: VecDeque::new(),
             library: Library::default(),
@@ -212,20 +230,12 @@ impl App {
             regions: Vec::new(),
             trying: None,
             last_saved: None,
-            came_from: Screen::Home,
+            came_from: first,
             shown_secs: 0,
             settings_file,
             note: CrashNote(config.join("recording.txt")),
         };
         app.effects.push(Effect::BindHotkey(Some(app.settings.hotkey)));
-        if platform::SHORTCUT.is_some() && !app.settings.shortcut_asked {
-            if shortcut_exists {
-                app.settings.shortcut_asked = true;
-                app.save_settings();
-            } else {
-                app.prompt = Some(Prompt::Shortcut);
-            }
-        }
         match app.note.recover() {
             Some(Ok(p)) => {
                 app.say(FooterKind::Success, format!("Rescued {}", file_name(&p)));
@@ -725,6 +735,11 @@ impl App {
             }
             Hit::Startup => self.effects.push(Effect::SetStartup(!self.startup)),
             Hit::OpenLibrary => self.go(Screen::Library),
+            Hit::Quit => self.effects.push(Effect::Quit),
+            Hit::WelcomeShortcut => self.welcome.shortcut = !self.welcome.shortcut,
+            Hit::WelcomeTray => self.welcome.tray = !self.welcome.tray,
+            Hit::WelcomeStartup => self.welcome.startup = !self.welcome.startup,
+            Hit::GetStarted => self.get_started(),
             Hit::Footer => {
                 if let Some(p) = self.last_saved.clone().filter(|p| p.exists()) {
                     self.effects.push(Effect::Reveal(p));
@@ -765,16 +780,22 @@ impl App {
         }
     }
 
+    fn get_started(&mut self) {
+        self.settings.close_to_tray = self.welcome.tray;
+        self.settings.welcomed = true;
+        self.save_settings();
+        self.go(Screen::Home);
+        if self.welcome.shortcut {
+            self.effects.push(Effect::CreateShortcut);
+        }
+        if self.welcome.startup != self.startup {
+            self.effects.push(Effect::SetStartup(self.welcome.startup));
+        }
+    }
+
     fn answer(&mut self, yes: bool) {
         self.hover = None;
         match self.prompt.take() {
-            Some(Prompt::Shortcut) => {
-                self.settings.shortcut_asked = true;
-                self.save_settings();
-                if yes {
-                    self.effects.push(Effect::CreateShortcut);
-                }
-            }
             Some(Prompt::Replace) if yes => self.save(true),
             _ => {}
         }
@@ -795,7 +816,8 @@ impl App {
             self.rename_key(k);
         } else {
             match self.screen {
-                Screen::Home => {}
+                Screen::Welcome if k == Key::Enter => self.get_started(),
+                Screen::Welcome | Screen::Home => {}
                 Screen::Library => self.library_key(k),
                 Screen::Editor => self.editor_key(k, mods),
             }
@@ -1048,7 +1070,9 @@ mod tests {
     impl Rig {
         fn new() -> Rig {
             let d = TempDir::new();
-            let mut app = App::new(&d.file("cfg"), false, true);
+            let mut app = App::new(&d.file("cfg"), false);
+            app.settings.welcomed = true;
+            app.screen = Screen::Home;
             app.settings.folder = d.file("rec");
             app.visible = true;
             app.effects.clear();
@@ -1099,11 +1123,57 @@ mod tests {
         r.click(Hit::Startup);
         r.click(Hit::FolderChange);
         assert_eq!(r.app.effects, [Effect::SetStartup(true), Effect::PickFolder(r.d.file("rec"))]);
-        let again = App::new(&r.d.file("cfg"), false, true).settings;
-        assert_eq!((again.format, again.bitrate, again.close_to_tray), (Format::Mp3, 320, false));
+        let again = App::new(&r.d.file("cfg"), false).settings;
+        assert_eq!((again.format, again.bitrate, again.close_to_tray), (Format::Mp3, 320, true));
         r.click(Hit::Format(Format::Wav));
         r.screen();
         assert!(!r.app.regions.iter().any(|r| matches!(r.1, Hit::Bitrate(_))), "bitrate means nothing for WAV");
+    }
+
+    #[test]
+    fn the_first_start_asks_once() {
+        let mut r = Rig::new();
+        r.app = App::new(&r.d.file("new"), false);
+        r.app.effects.clear();
+        assert!(r.screen().contains("Welcome"));
+        let w = &r.app.welcome;
+        assert_eq!((w.shortcut, w.tray, w.startup), (platform::SHORTCUT.is_some(), false, false));
+        // Closed without an answer: ask again next time.
+        r.app.save_settings();
+        assert_eq!(App::new(&r.d.file("new"), false).screen, Screen::Welcome);
+        r.click(Hit::WelcomeTray);
+        r.click(Hit::WelcomeStartup);
+        r.click(Hit::GetStarted);
+        let mut want = vec![Effect::SetStartup(true)];
+        if platform::SHORTCUT.is_some() {
+            want.insert(0, Effect::CreateShortcut);
+        }
+        assert_eq!((r.app.screen, &r.app.effects), (Screen::Home, &want));
+        let again = App::new(&r.d.file("new"), true);
+        assert_eq!((again.screen, again.settings.close_to_tray), (Screen::Home, true));
+    }
+
+    #[test]
+    fn the_first_start_without_extras_changes_nothing() {
+        let mut r = Rig::new();
+        r.app = App::new(&r.d.file("new"), false);
+        r.app.effects.clear();
+        if platform::SHORTCUT.is_some() {
+            r.click(Hit::WelcomeShortcut);
+        }
+        r.app.key(Key::Enter, 0);
+        assert!(r.app.screen == Screen::Home && r.app.effects.is_empty());
+        r.app.close();
+        assert_eq!(r.app.effects, [Effect::Quit]);
+    }
+
+    #[test]
+    fn quit_is_not_the_tray() {
+        let mut r = Rig::new();
+        r.app.settings.close_to_tray = true;
+        r.app.close();
+        r.click(Hit::Quit);
+        assert_eq!(r.app.effects, [Effect::Hide, Effect::Quit]);
     }
 
     #[test]
@@ -1236,7 +1306,7 @@ mod tests {
         e.write(&music(480_000)).unwrap();
         drop(e);
         CrashNote(d.file("cfg/recording.txt")).write(&p);
-        let app = App::new(&d.file("cfg"), false, true);
+        let app = App::new(&d.file("cfg"), false);
         assert_eq!((app.footer.as_str(), app.can_trim_last()), ("Rescued a.wav", true));
         assert!(formats::seconds(&p).unwrap() > 9.0);
     }
