@@ -293,6 +293,12 @@ pub fn set_startup(on: bool) -> Result<(), String> {
     r.map_err(|e| format!("Could not change this setting: {e}"))
 }
 
+/// Whether the app menu opens this program, and not one that was moved.
+pub fn shortcut_exists() -> bool {
+    let ours = std::env::current_exe().map(|exe| entry(&exe, " %f")).unwrap_or_default();
+    std::fs::read_to_string(data_home().join("applications/SystemAudioRecorder.desktop")).is_ok_and(|t| t == ours) || Path::new("/usr/share/applications/SystemAudioRecorder.desktop").exists()
+}
+
 /// Adds the app to the desktop's app menu.
 pub fn create_shortcut() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
