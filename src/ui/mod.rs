@@ -5,6 +5,7 @@ pub mod canvas;
 mod editor;
 mod home;
 mod library;
+mod welcome;
 
 pub use editor::{time_at, x_of};
 pub use home::live_area;
@@ -79,6 +80,7 @@ pub fn paint(app: &App, c: &mut dyn Canvas) -> Vec<(Rect, Hit)> {
     let mut ui = Ui { c, w: all.r, h: all.b, hover: app.hover, regions: Vec::new() };
     ui.c.fill(all, 0.0, rgb(BG));
     match app.screen {
+        Screen::Welcome => welcome::paint(&mut ui, app),
         Screen::Home => home::paint(&mut ui, app),
         Screen::Library => library::paint(&mut ui, app),
         Screen::Editor => editor::paint(&mut ui, app),
@@ -189,7 +191,10 @@ impl Ui<'_> {
     }
 
     fn header_chip(&mut self, right: f32, w: f32, label: &str, hit: Hit) -> f32 {
-        let r = rc(right - w, 22.0, right, 48.0);
+        self.small_chip(rc(right - w, 22.0, right, 48.0), label, hit)
+    }
+
+    fn small_chip(&mut self, r: Rect, label: &str, hit: Hit) -> f32 {
         let hover = self.hit(r, hit);
         self.c.fill(r, 13.0, if hover { CONTROL_HOVER } else { CONTROL });
         self.c.stroke(r, 13.0, 1.0, CONTROL_BORDER);
@@ -228,10 +233,6 @@ fn prompt(ui: &mut Ui, p: Prompt, app: &App) {
     ui.logo(rc(cx - 24.0, r.t + 24.0, cx + 24.0, r.t + 72.0));
     let name;
     let (title, one, two, no, yes) = match p {
-        Prompt::Shortcut => {
-            let (t, a, b) = platform::SHORTCUT.unwrap_or_default();
-            (t, a, b, "No thanks", "Add shortcut")
-        }
         Prompt::Replace => {
             name = app.editor.as_ref().and_then(|e| e.path.file_name()).unwrap_or_default().to_string_lossy().into_owned();
             ("Replace the original?", name.as_str(), "The parts you cut off will be gone for good.", "Cancel", "Replace")
