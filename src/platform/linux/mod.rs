@@ -25,7 +25,7 @@ pub const DEFAULT_HOTKEY: Hotkey = Hotkey { mods: CTRL | ALT, code: b'r' as u32 
 pub const TRAY: &str = "tray";
 pub const TRASH: &str = "trash";
 pub const STARTUP: &str = "Start at login";
-pub const SHORTCUT: Option<(&str, &str, &str)> = Some(("Add SAR to your app menu?", "Find the recorder like any other app.", "Nothing else is installed."));
+pub const SHORTCUT: Option<(&str, &str)> = Some(("Add SAR to your app menu", "Find the recorder like any other app"));
 
 /// Wayland doesn't let programs listen for keys while another window is
 /// active. There the user binds `--toggle` in the system settings.
