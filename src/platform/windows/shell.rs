@@ -232,6 +232,23 @@ pub fn known_folder(id: &GUID) -> Option<PathBuf> {
 
 const LINK: &str = "SAR.lnk";
 
+/// Whether "SAR" on the desktop opens this program, and not one that was
+/// moved or replaced.
+pub fn shortcut_exists() -> bool {
+    let Some(at) = known_folder(&FOLDERID_Desktop).map(|d| d.join(LINK)).filter(|p| p.exists()) else { return false };
+    let exe = std::env::current_exe().unwrap_or_default();
+    unsafe { link_target(&at) }.is_ok_and(|t| t.eq_ignore_ascii_case(&exe.to_string_lossy()))
+}
+
+unsafe fn link_target(at: &Path) -> windows::core::Result<String> {
+    let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+    let file: IPersistFile = link.cast()?;
+    file.Load(&HSTRING::from(at.as_os_str()), STGM_READ)?;
+    let mut buf = [0u16; 1024];
+    link.GetPath(&mut buf, std::ptr::null_mut(), 0)?;
+    Ok(String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(0)]))
+}
+
 /// "SAR" on the desktop and in the Start menu.
 pub fn create_shortcut() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -266,8 +283,9 @@ fn a_shortcut_points_to_the_app() {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         save_link(&exe, &at).unwrap();
     }
-    let name: Vec<u8> = exe.file_name().unwrap().to_string_lossy().encode_utf16().flat_map(u16::to_le_bytes).collect();
-    assert!(std::fs::read(&at).unwrap().windows(name.len()).any(|w| w == name));
+    let target = unsafe { link_target(&at) }.unwrap();
+    assert!(target.eq_ignore_ascii_case(&exe.to_string_lossy()), "{target}");
+    assert!(unsafe { link_target(&d.file("none.lnk")) }.is_err());
 }
 
 // -------------------------------------------------- start with Windows ----
