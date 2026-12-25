@@ -1,6 +1,6 @@
 [package]
 name = "sysrec"
-version = "2.1.0"
+version = "2.1.1"
 edition = "2021"
 description = "Tiny native app that records system audio with one hotkey"
 license = "Apache-2.0"
@@ -24,6 +24,7 @@ features = [
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
     "Win32_Media_MediaFoundation",
+    "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_DataExchange",
@@ -76,7 +77,8 @@ embed-resource = "3"
 opt-level = 1
 
 [profile.release]
-opt-level = 3
+# Measured: 90 KB smaller than 3 and as fast ("z" nearly halves FLAC speed).
+opt-level = "s"
 lto = true
 codegen-units = 1
 panic = "abort"
