@@ -25,7 +25,7 @@ pub const TRAY: &str = "menu bar";
 pub const TRASH: &str = "Trash";
 pub const STARTUP: &str = "Start at login";
 /// Apps live in the Applications folder; nothing to add.
-pub const SHORTCUT: Option<(&str, &str, &str)> = None;
+pub const SHORTCUT: Option<(&str, &str)> = None;
 
 pub fn hotkey_supported() -> bool {
     true
