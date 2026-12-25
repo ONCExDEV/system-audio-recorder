@@ -136,7 +136,7 @@ impl Win {
         let scale = (dpi / 96.0).clamp(1.0, 4.0);
         let mut gfx = Gfx::new(scale)?;
 
-        let app = App::new(&super::config_dir(), shell::startup_enabled(), shell::shortcut_exists());
+        let app = App::new(&super::config_dir(), shell::startup_enabled());
         let units = |v: u32, min: f32| ((v as f32).max(min) * scale).round();
         let (w, h) = (units(app.settings.window_w, MIN_W), units(app.settings.window_h, MIN_H));
         // Never larger than the screen.
