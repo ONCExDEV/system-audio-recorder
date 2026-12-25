@@ -89,7 +89,7 @@ Everything is on the **[Releases](https://github.com/ONCExDEV/system-audio-recor
 
 ## How to use
 
-The first time, the app asks whether you want a shortcut, whether it should keep running in the tray and whether it should start with your computer. Click **Get started** and you're done. You can change the last two in the app at any time.
+The first time, the app asks whether you want a shortcut, whether it should keep running in the tray and whether it should start with your computer. Click **Get started** and you're done. You can change this in the app at any time.
 
 | | |
 |---|---|
@@ -98,6 +98,7 @@ The first time, the app asks whether you want a shortcut, whether it should keep
 | **Find your files** | Click **LIBRARY**. The files are in `Music/Recordings`, named `Recording YYYY-MM-DD HH-MM-SS`. |
 | **Change the hotkey** | Click the hotkey in the app and press a new combination. Press Esc to cancel. |
 | **Keep it running** | Turn on **Keep running in tray** to use the hotkey after closing the window. The icon turns red while recording. |
+| **Shortcut** | Click **ADD SHORTCUT**. You only see it when there is no shortcut to the app yet, or when you moved the app. |
 | **Quit** | Click **QUIT SAR**. The app stops completely, and a running recording is saved first. |
 
 The app records whatever device your computer is playing through. If you switch from speakers to headphones while recording, it simply carries on.
