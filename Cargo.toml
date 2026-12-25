@@ -1,6 +1,6 @@
 [package]
 name = "sysrec"
-version = "2.0.0"
+version = "2.1.0"
 edition = "2021"
 description = "Tiny native app that records system audio with one hotkey"
 license = "Apache-2.0"
