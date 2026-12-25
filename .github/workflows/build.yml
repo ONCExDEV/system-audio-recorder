@@ -18,6 +18,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --locked
       - run: cargo build --release --locked
+      - name: Stays small
+        shell: pwsh
+        run: |
+          $size = (Get-Item target/release/SystemAudioRecorder.exe).Length
+          "$size bytes"
+          if ($size -gt 600000) { throw "The app has grown to $size bytes, the limit is 600000." }
       - name: Package
         shell: pwsh
         run: |
