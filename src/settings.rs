@@ -61,8 +61,8 @@ pub struct Settings {
     pub format: Format,
     pub bitrate: u32,
     pub close_to_tray: bool,
-    /// The first-run question about a desktop shortcut was answered.
-    pub shortcut_asked: bool,
+    /// The welcome screen was answered.
+    pub welcomed: bool,
     /// Last window size in layout units (0 = default) and maximized state.
     pub window_w: u32,
     pub window_h: u32,
@@ -76,8 +76,8 @@ impl Settings {
             folder: music.join("Recordings"),
             format: Format::Wav,
             bitrate: 192,
-            close_to_tray: true,
-            shortcut_asked: false,
+            close_to_tray: false,
+            welcomed: false,
             window_w: 0,
             window_h: 0,
             maximized: false,
@@ -95,7 +95,8 @@ impl Settings {
                 "format" => s.format = Format::from_ext(v).filter(|f| platform::RECORD_FORMATS.contains(f)).unwrap_or(s.format),
                 "bitrate" => s.bitrate = v.parse().ok().filter(|b| BITRATES.contains(b)).unwrap_or(s.bitrate),
                 "close_to_tray" => s.close_to_tray = v != "0",
-                "shortcut_asked" => s.shortcut_asked = v == "1",
+                // Version 1 only asked about a shortcut, under this name.
+                "shortcut_asked" => s.welcomed = v == "1",
                 "window_w" => s.window_w = v.parse().unwrap_or(0),
                 "window_h" => s.window_h = v.parse().unwrap_or(0),
                 "maximized" => s.maximized = v == "1",
@@ -113,7 +114,7 @@ impl Settings {
             self.format.ext(),
             self.bitrate,
             self.close_to_tray as u8,
-            self.shortcut_asked as u8,
+            self.welcomed as u8,
             self.window_w,
             self.window_h,
             self.maximized as u8
@@ -146,7 +147,7 @@ mod tests {
         let s = Settings::parse("hotkey=1658\nfolder=D:\\Audio\nformat=mp3\nbitrate=256\nclose_to_tray=0\nshortcut_asked=1\nwindow_w=800\nwindow_h=700\nmaximized=1\n", defaults());
         assert_eq!(s.hotkey, Hotkey { mods: CTRL | ALT, code: 0x7A });
         assert_eq!((s.folder.to_str(), s.format, s.bitrate), (Some("D:\\Audio"), Format::Mp3, 256));
-        assert_eq!((s.close_to_tray, s.shortcut_asked, s.window_w, s.window_h, s.maximized), (false, true, 800, 700, true));
+        assert_eq!((s.close_to_tray, s.welcomed, s.window_w, s.window_h, s.maximized), (false, true, 800, 700, true));
     }
 
     #[test]
