@@ -4,7 +4,7 @@ use super::*;
 use crate::formats::Format;
 use crate::settings::BITRATES;
 
-const ROW_H: f32 = 50.0;
+pub const ROW_H: f32 = 50.0;
 const ROWS: usize = 6;
 
 pub fn paint(ui: &mut Ui, app: &App) {
@@ -109,6 +109,8 @@ fn settings(ui: &mut Ui, app: &App, top: f32) {
     let s = &app.settings;
     let idle = app.recorder.is_none();
     ui.c.text("SETTINGS", Font::Caps, rc(PAD + 2.0, top - 28.0, 200.0, top - 12.0), MUTED, Align::Left);
+    // Unlike closing the window, this never leaves anything in the tray.
+    ui.small_chip(rc(ui.w - PAD - 82.0, top - 32.0, ui.w - PAD, top - 6.0), "QUIT SAR", Hit::Quit);
     ui.card(rc(PAD, top, ui.w - PAD, top + ROW_H * ROWS as f32));
     let y = |i: usize| top + ROW_H * i as f32;
     for i in 1..ROWS {
@@ -159,7 +161,7 @@ fn settings(ui: &mut Ui, app: &App, top: f32) {
     let items: Vec<_> = BITRATES.iter().map(|&b| (b.to_string(), lossy && b == s.bitrate, Hit::Bitrate(b))).collect();
     segmented(ui, control(3, 200.0), &items, idle && lossy);
 
-    row(ui, 4, &format!("Keep running in {}", platform::TRAY), "Closing the window keeps the hotkey active", MUTED, 40.0);
+    row(ui, 4, &format!("Keep running in {}", platform::TRAY), if s.close_to_tray { "Closing the window keeps the hotkey active" } else { "Closing the window quits SAR" }, MUTED, 40.0);
     toggle(ui, y(4), s.close_to_tray, Hit::Tray);
     row(ui, 5, platform::STARTUP, "Launches quietly in the background", MUTED, 40.0);
     toggle(ui, y(5), app.startup, Hit::Startup);
@@ -183,7 +185,7 @@ fn segmented(ui: &mut Ui, r: Rect, items: &[(String, bool, Hit)], enabled: bool)
 }
 
 /// The whole row switches it.
-fn toggle(ui: &mut Ui, top: f32, on: bool, hit: Hit) {
+pub fn toggle(ui: &mut Ui, top: f32, on: bool, hit: Hit) {
     let right = ui.right();
     let hover = ui.hit(rc(INNER, top, right, top + ROW_H), hit);
     let r = rc(right - 36.0, top + 15.0, right, top + 35.0);
