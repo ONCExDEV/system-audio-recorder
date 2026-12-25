@@ -98,7 +98,7 @@ impl ksni::Tray for Tray {
             w.app.effects.push(Effect::OpenFolder(w.app.settings.folder.clone()));
         }));
         m.push(MenuItem::Separator);
-        m.push(item("Exit", |w| w.app.effects.push(Effect::Quit)));
+        m.push(item("Quit SAR", |w| w.app.effects.push(Effect::Quit)));
         m
     }
 }
@@ -291,10 +291,6 @@ pub fn set_startup(on: bool) -> Result<(), String> {
         std::fs::remove_file(&p)
     };
     r.map_err(|e| format!("Could not change this setting: {e}"))
-}
-
-pub fn shortcut_exists() -> bool {
-    data_home().join("applications/SystemAudioRecorder.desktop").exists() || Path::new("/usr/share/applications/SystemAudioRecorder.desktop").exists()
 }
 
 /// Adds the app to the desktop's app menu.
