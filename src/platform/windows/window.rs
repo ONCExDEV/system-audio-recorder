@@ -202,7 +202,7 @@ pub fn run(start: Start) {
         RegisterClassExW(&wc);
         let Ok(hwnd) = CreateWindowExW(WINDOW_EX_STYLE::default(), CLASS_NAME, APP_NAME, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 480, 640, None, None, Some(module), None) else { return };
 
-        let app = App::new(&super::config_dir(), shell::startup_enabled(), shell::shortcut_exists());
+        let app = App::new(&super::config_dir(), shell::startup_enabled());
         let (w, h) = (app.settings.window_w as f32, app.settings.window_h as f32);
         let maximized = app.settings.maximized;
         let tray = Tray::new(hwnd, module);
