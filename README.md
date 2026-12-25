@@ -8,12 +8,13 @@
 One hotkey to start, the same hotkey to stop. Tiny, native and free.
 
 [![Download for Windows](https://img.shields.io/badge/Download-Windows-5B5BF0?style=for-the-badge)](https://github.com/ONCExDEV/system-audio-recorder/releases/latest/download/SystemAudioRecorder.exe)
-[![Linux and macOS](https://img.shields.io/badge/Download-Linux%20%7C%20macOS-26262B?style=for-the-badge)](https://github.com/ONCExDEV/system-audio-recorder/releases/latest)
+[![Download for Linux](https://img.shields.io/badge/Download-Linux-5B5BF0?style=for-the-badge)](https://github.com/ONCExDEV/system-audio-recorder/releases/latest/download/SAR-linux.tar.gz)
+[![Download for macOS](https://img.shields.io/badge/Download-macOS-5B5BF0?style=for-the-badge)](https://github.com/ONCExDEV/system-audio-recorder/releases/latest/download/SAR-macos.zip)
 
-![Release](https://img.shields.io/github/v/release/ONCExDEV/system-audio-recorder?style=flat-square&color=5B5BF0&label=version)
-![Build](https://img.shields.io/github/actions/workflow/status/ONCExDEV/system-audio-recorder/build.yml?branch=main&style=flat-square&label=tests)
-![Size](https://img.shields.io/badge/Windows%20exe-under%201%20MB-8B5CF6?style=flat-square)
-![License](https://img.shields.io/github/license/ONCExDEV/system-audio-recorder?style=flat-square&color=4ADE80)
+![Latest version](https://img.shields.io/github/v/release/ONCExDEV/system-audio-recorder?style=flat-square&color=5B5BF0&label=latest%20version)
+![Free and open source](https://img.shields.io/badge/free-open%20source-4ADE80?style=flat-square)
+![No ads, no account](https://img.shields.io/badge/no%20ads-no%20account-3B82F6?style=flat-square)
+![Download under 2 MB](https://img.shields.io/badge/download-under%202%20MB-8B5CF6?style=flat-square)
 
 <br>
 
@@ -30,6 +31,7 @@ One hotkey to start, the same hotkey to stop. Tiny, native and free.
 - ✂️ **Built-in trimming.** Cut off a late start or an early stop, with no quality loss. Zoom in to cut to a hundredth of a second.
 - 🎚️ **WAV, FLAC, MP3 or M4A.** FLAC is a perfect copy in a smaller file.
 - 🛟 **Safe.** No length limit, and a recording cut off by a crash is rescued at the next start.
+- 🚪 **Really closes.** **Quit SAR** stops the whole app, with nothing left in the tray.
 - 🪶 **Light.** One small program, about 15 MB of memory of its own on Windows while recording, and no processor use when idle.
 
 ## Screenshots
@@ -37,9 +39,12 @@ One hotkey to start, the same hotkey to stop. Tiny, native and free.
 <div align="center">
 <table>
 <tr>
-<td align="center"><img src="docs/main.png" width="270" alt="Main window"><br><sub><b>Ready to record</b></sub></td>
-<td align="center"><img src="docs/library.png" width="270" alt="List of recordings"><br><sub><b>All your recordings</b></sub></td>
-<td align="center"><img src="docs/trim.png" width="270" alt="Trim editor"><br><sub><b>Trim the start and end</b></sub></td>
+<td align="center"><img src="docs/welcome.png" width="320" alt="Welcome screen with three choices"><br><sub><b>First start: choose what you like</b></sub></td>
+<td align="center"><img src="docs/main.png" width="320" alt="Main window"><br><sub><b>Ready to record</b></sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/library.png" width="320" alt="List of recordings"><br><sub><b>All your recordings</b></sub></td>
+<td align="center"><img src="docs/trim.png" width="320" alt="Trim editor"><br><sub><b>Trim the start and end</b></sub></td>
 </tr>
 </table>
 </div>
@@ -84,13 +89,16 @@ Everything is on the **[Releases](https://github.com/ONCExDEV/system-audio-recor
 
 ## How to use
 
+The first time, the app asks whether you want a shortcut, whether it should keep running in the tray and whether it should start with your computer. Click **Get started** and you're done. You can change the last two in the app at any time.
+
 | | |
 |---|---|
 | **Record** | Press `Ctrl + Alt + R` anywhere (`⌃ ⌥ R` on a Mac). Press it again to stop. The file is saved automatically. |
 | **Pause** | Click **Pause** in the app or in the tray menu. The paused part is not in the recording. |
 | **Find your files** | Click **LIBRARY**. The files are in `Music/Recordings`, named `Recording YYYY-MM-DD HH-MM-SS`. |
 | **Change the hotkey** | Click the hotkey in the app and press a new combination. Press Esc to cancel. |
-| **Tray** | Closing the window keeps the app in the tray or menu bar. The icon turns red while recording. |
+| **Keep it running** | Turn on **Keep running in tray** to use the hotkey after closing the window. The icon turns red while recording. |
+| **Quit** | Click **QUIT SAR**. The app stops completely, and a running recording is saved first. |
 
 The app records whatever device your computer is playing through. If you switch from speakers to headphones while recording, it simply carries on.
 
@@ -132,7 +140,7 @@ SystemAudioRecorder --tray                      start in the background
 
 ## Uninstalling
 
-Turn off **Start with Windows** or **Start at login** if you turned it on, exit the app from the tray, and delete the program. Settings are kept in:
+Turn off **Start with Windows** or **Start at login** if you turned it on, click **QUIT SAR**, and delete the program and its shortcut. Settings are kept in:
 
 | | |
 |---|---|
