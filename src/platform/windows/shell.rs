@@ -95,7 +95,7 @@ impl Tray {
         add(3, w!("Open App"));
         add(4, w!("Open Recordings Folder"));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-        add(5, w!("Exit"));
+        add(5, w!("Quit SAR"));
         let _ = SetMenuDefaultItem(menu, 3, 0);
         let mut pt = POINT::default();
         let _ = GetCursorPos(&mut pt);
@@ -232,10 +232,6 @@ pub fn known_folder(id: &GUID) -> Option<PathBuf> {
 
 const LINK: &str = "SAR.lnk";
 
-pub fn shortcut_exists() -> bool {
-    known_folder(&FOLDERID_Desktop).is_some_and(|d| d.join(LINK).exists())
-}
-
 /// "SAR" on the desktop and in the Start menu.
 pub fn create_shortcut() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -259,6 +255,19 @@ unsafe fn save_link(exe: &Path, at: &Path) -> windows::core::Result<()> {
     link.SetDescription(&HSTRING::from("System Audio Recorder"))?;
     let file: IPersistFile = link.cast()?;
     file.Save(&HSTRING::from(at.as_os_str()), true)
+}
+
+#[test]
+fn a_shortcut_points_to_the_app() {
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+    let d = crate::formats::test_util::TempDir::new();
+    let (exe, at) = (std::env::current_exe().unwrap(), d.file("SAR é.lnk"));
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        save_link(&exe, &at).unwrap();
+    }
+    let name: Vec<u8> = exe.file_name().unwrap().to_string_lossy().encode_utf16().flat_map(u16::to_le_bytes).collect();
+    assert!(std::fs::read(&at).unwrap().windows(name.len()).any(|w| w == name));
 }
 
 // -------------------------------------------------- start with Windows ----
