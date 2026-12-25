@@ -28,6 +28,7 @@ pub enum Hit {
     Tray,
     Startup,
     OpenLibrary,
+    AddShortcut,
     Quit,
     Footer,
     FooterTrim,
@@ -174,6 +175,8 @@ pub struct App {
     pub editor: Option<Editor>,
     pub saving: Option<Save>,
     pub startup: bool,
+    /// A shortcut leads to this very program.
+    pub has_shortcut: bool,
     pub hotkey_ok: bool,
     /// Waiting for a new hotkey to be pressed.
     pub capturing: bool,
@@ -200,7 +203,7 @@ pub struct App {
 
 impl App {
     /// `config` is the folder for settings.
-    pub fn new(config: &Path, startup: bool) -> App {
+    pub fn new(config: &Path, startup: bool, has_shortcut: bool) -> App {
         let settings_file = config.join("settings.ini");
         let settings = Settings::load(&settings_file);
         let first = if settings.welcomed { Screen::Home } else { Screen::Welcome };
@@ -215,6 +218,7 @@ impl App {
             editor: None,
             saving: None,
             startup,
+            has_shortcut,
             hotkey_ok: false,
             capturing: false,
             footer: String::new(),
@@ -475,7 +479,10 @@ impl App {
 
     pub fn shortcut_created(&mut self, r: Result<(), String>) {
         match r {
-            Ok(()) => self.say(FooterKind::Info, "Shortcut added".into()),
+            Ok(()) => {
+                self.has_shortcut = true;
+                self.say(FooterKind::Info, "Shortcut added".into());
+            }
             Err(e) => self.say(FooterKind::Error, e),
         }
     }
@@ -735,6 +742,7 @@ impl App {
             }
             Hit::Startup => self.effects.push(Effect::SetStartup(!self.startup)),
             Hit::OpenLibrary => self.go(Screen::Library),
+            Hit::AddShortcut => self.effects.push(Effect::CreateShortcut),
             Hit::Quit => self.effects.push(Effect::Quit),
             Hit::WelcomeShortcut => self.welcome.shortcut = !self.welcome.shortcut,
             Hit::WelcomeTray => self.welcome.tray = !self.welcome.tray,
@@ -1070,7 +1078,7 @@ mod tests {
     impl Rig {
         fn new() -> Rig {
             let d = TempDir::new();
-            let mut app = App::new(&d.file("cfg"), false);
+            let mut app = App::new(&d.file("cfg"), false, true);
             app.settings.welcomed = true;
             app.screen = Screen::Home;
             app.settings.folder = d.file("rec");
@@ -1123,7 +1131,7 @@ mod tests {
         r.click(Hit::Startup);
         r.click(Hit::FolderChange);
         assert_eq!(r.app.effects, [Effect::SetStartup(true), Effect::PickFolder(r.d.file("rec"))]);
-        let again = App::new(&r.d.file("cfg"), false).settings;
+        let again = App::new(&r.d.file("cfg"), false, true).settings;
         assert_eq!((again.format, again.bitrate, again.close_to_tray), (Format::Mp3, 320, true));
         r.click(Hit::Format(Format::Wav));
         r.screen();
@@ -1133,14 +1141,14 @@ mod tests {
     #[test]
     fn the_first_start_asks_once() {
         let mut r = Rig::new();
-        r.app = App::new(&r.d.file("new"), false);
+        r.app = App::new(&r.d.file("new"), false, true);
         r.app.effects.clear();
         assert!(r.screen().contains("Welcome"));
         let w = &r.app.welcome;
         assert_eq!((w.shortcut, w.tray, w.startup), (platform::SHORTCUT.is_some(), false, false));
         // Closed without an answer: ask again next time.
         r.app.save_settings();
-        assert_eq!(App::new(&r.d.file("new"), false).screen, Screen::Welcome);
+        assert_eq!(App::new(&r.d.file("new"), false, true).screen, Screen::Welcome);
         r.click(Hit::WelcomeTray);
         r.click(Hit::WelcomeStartup);
         r.click(Hit::GetStarted);
@@ -1149,14 +1157,14 @@ mod tests {
             want.insert(0, Effect::CreateShortcut);
         }
         assert_eq!((r.app.screen, &r.app.effects), (Screen::Home, &want));
-        let again = App::new(&r.d.file("new"), true);
+        let again = App::new(&r.d.file("new"), true, true);
         assert_eq!((again.screen, again.settings.close_to_tray), (Screen::Home, true));
     }
 
     #[test]
     fn the_first_start_without_extras_changes_nothing() {
         let mut r = Rig::new();
-        r.app = App::new(&r.d.file("new"), false);
+        r.app = App::new(&r.d.file("new"), false, true);
         r.app.effects.clear();
         if platform::SHORTCUT.is_some() {
             r.click(Hit::WelcomeShortcut);
@@ -1165,6 +1173,25 @@ mod tests {
         assert!(r.app.screen == Screen::Home && r.app.effects.is_empty());
         r.app.close();
         assert_eq!(r.app.effects, [Effect::Quit]);
+    }
+
+    #[test]
+    fn a_shortcut_can_still_be_added_later() {
+        let mut r = Rig::new();
+        r.screen();
+        assert!(!r.app.regions.iter().any(|r| r.1 == Hit::AddShortcut), "there already is one");
+        r.app.has_shortcut = false;
+        r.screen();
+        if platform::SHORTCUT.is_none() {
+            assert!(!r.app.regions.iter().any(|r| r.1 == Hit::AddShortcut));
+            return;
+        }
+        r.click(Hit::AddShortcut);
+        assert_eq!(r.app.effects, [Effect::CreateShortcut]);
+        r.app.shortcut_created(Err("No desktop".into()));
+        assert!(r.screen().contains("ADD SHORTCUT"));
+        r.app.shortcut_created(Ok(()));
+        assert!(!r.screen().contains("ADD SHORTCUT"));
     }
 
     #[test]
@@ -1306,7 +1333,7 @@ mod tests {
         e.write(&music(480_000)).unwrap();
         drop(e);
         CrashNote(d.file("cfg/recording.txt")).write(&p);
-        let app = App::new(&d.file("cfg"), false);
+        let app = App::new(&d.file("cfg"), false, true);
         assert_eq!((app.footer.as_str(), app.can_trim_last()), ("Rescued a.wav", true));
         assert!(formats::seconds(&p).unwrap() > 9.0);
     }
