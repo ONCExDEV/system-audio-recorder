@@ -27,7 +27,7 @@ pub const TRAY: &str = "tray";
 pub const TRASH: &str = "Recycle Bin";
 pub const STARTUP: &str = "Start with Windows";
 /// First-run question: title and two lines.
-pub const SHORTCUT: Option<(&str, &str, &str)> = Some(("Add SAR to your desktop?", "One click to open the recorder.", "Also adds it to the Start menu."));
+pub const SHORTCUT: Option<(&str, &str)> = Some(("Add a desktop shortcut", "Also adds SAR to the Start menu"));
 
 pub fn hotkey_supported() -> bool {
     true
