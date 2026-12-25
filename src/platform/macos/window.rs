@@ -206,7 +206,7 @@ impl State {
         add("Open App", sel!(openApp:));
         add("Open Recordings Folder", sel!(openFolder:));
         menu.addItem(&NSMenuItem::separatorItem(mtm));
-        add("Quit", sel!(quitApp:));
+        add("Quit SAR", sel!(quitApp:));
         self.status.setMenu(Some(&menu));
     }
 }
@@ -493,7 +493,7 @@ pub fn run(start: Start) {
     ns.setAppearance(NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua }).as_deref());
     ns.setMainMenu(Some(&main_menu(mtm, &controller)));
 
-    let app = App::new(&super::config_dir(), shell::startup_enabled(), true);
+    let app = App::new(&super::config_dir(), shell::startup_enabled());
     let size = NSSize::new((app.settings.window_w as f64).max(MIN_W as f64), (app.settings.window_h as f64).max(MIN_H as f64));
     let frame = NSRect::new(NSPoint::new(0.0, 0.0), size);
     let style = NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::Miniaturizable | NSWindowStyleMask::Resizable;
