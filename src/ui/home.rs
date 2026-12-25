@@ -111,6 +111,10 @@ fn settings(ui: &mut Ui, app: &App, top: f32) {
     ui.c.text("SETTINGS", Font::Caps, rc(PAD + 2.0, top - 28.0, 200.0, top - 12.0), MUTED, Align::Left);
     // Unlike closing the window, this never leaves anything in the tray.
     ui.small_chip(rc(ui.w - PAD - 82.0, top - 32.0, ui.w - PAD, top - 6.0), "QUIT SAR", Hit::Quit);
+    if platform::SHORTCUT.is_some() && !app.has_shortcut {
+        let r = ui.w - PAD - 90.0;
+        ui.small_chip(rc(r - 112.0, top - 32.0, r, top - 6.0), "ADD SHORTCUT", Hit::AddShortcut);
+    }
     ui.card(rc(PAD, top, ui.w - PAD, top + ROW_H * ROWS as f32));
     let y = |i: usize| top + ROW_H * i as f32;
     for i in 1..ROWS {
