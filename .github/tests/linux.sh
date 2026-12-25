@@ -170,7 +170,15 @@ f=$(newest)
 within "$(seconds "$f")" 1.5 4 || fail "rescue after a crash: $(seconds "$f") s"
 ok "rescue after a crash: $(seconds "$f") s"
 
-# The window is still 900 x 800, so the button is further to the right.
+# The window is still 900 x 800, so the buttons are further to the right.
+menu="$XDG_DATA_HOME/applications/SystemAudioRecorder.desktop"
+[ ! -e "$menu" ] || fail "a shortcut nobody asked for"
+click 730 437
+[ -e "$menu" ] || fail "Add shortcut did nothing"
+shot 9b-shortcut
+rm "$menu"
+ok "Add shortcut"
+
 click 835 437
 wait $app || fail "Quit SAR gave an error"
 ok "Quit SAR ends the app"
