@@ -10,7 +10,7 @@ fail() { echo "FAILED: $*"; cat "$out/app.log" 2> /dev/null; exit 1; }
 settings="$HOME/Library/Application Support/SystemAudioRecorder"
 rec="$HOME/Music/SAR test"
 mkdir -p "$settings" "$rec"
-printf 'folder=%s\nformat=flac\n' "$rec" > "$settings/settings.ini"
+printf 'folder=%s\nformat=flac\nshortcut_asked=1\n' "$rec" > "$settings/settings.ini"
 
 file "$bin"
 "$bin" --version
@@ -33,6 +33,15 @@ ps -o rss=,time= -p $app | awk '{ print "memory " int($1 / 1024) " MB, processor
 kill -TERM $app
 wait $app || fail "quitting gave an error"
 echo "ok: starts, opens a file and quits"
+
+rm "$settings/settings.ini"
+"$bin" >> "$out/app.log" 2>&1 &
+app=$!
+sleep 4
+screencapture -x "$out/3-welcome.png" || true
+kill -TERM $app
+wait $app || fail "quitting the welcome screen gave an error"
+echo "ok: welcome screen"
 
 echo "--- Recording"
 # Nobody can click "Allow" on this throwaway test machine, so give the same
