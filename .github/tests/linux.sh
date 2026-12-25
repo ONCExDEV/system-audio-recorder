@@ -170,6 +170,22 @@ f=$(newest)
 within "$(seconds "$f")" 1.5 4 || fail "rescue after a crash: $(seconds "$f") s"
 ok "rescue after a crash: $(seconds "$f") s"
 
+# The window is still 900 x 800, so the button is further to the right.
+click 835 437
+wait $app || fail "Quit SAR gave an error"
+ok "Quit SAR ends the app"
+
+echo "--- First start"
+rm "$XDG_CONFIG_HOME/system-audio-recorder/settings.ini"
+launch
+shot 10-welcome
+click 200 486
+[ -e "$XDG_DATA_HOME/applications/SystemAudioRecorder.desktop" ] || fail "no shortcut in the app menu"
+[ ! -e "$XDG_CONFIG_HOME/autostart/SystemAudioRecorder.desktop" ] || fail "starts at login without being asked"
+grep -q close_to_tray=0 "$XDG_CONFIG_HOME/system-audio-recorder/settings.ini" || fail "stays in the tray without being asked"
+shot 11-started
+ok "the welcome screen adds the shortcut and nothing else"
+
 ps -o rss=,time= -p $app | awk '{ print "memory " int($1 / 1024) " MB, processor time " $2 }'
 kill -TERM $app
 wait $app || fail "quitting gave an error"
